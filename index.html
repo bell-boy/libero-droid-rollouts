@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIBERO-Droid Rollouts</title>
+<meta name="description" content="Side-by-side rollout videos of five DROID policies on LIBERO-Droid: 40 tasks, 5 paired starts each.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="title">
+    <h1>LIBERO-Droid Rollouts</h1>
+    <p class="sub">Five DROID policies · 40 LIBERO tasks · 5 paired starts per task · Droid + Filament renderer.
+      Trial <i>n</i> uses the same initial state and sampling seed for every policy.</p>
+  </div>
+  <div id="models" class="models" aria-label="Policies (click to show or hide)"></div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="filters">
+      <div id="suites" class="seg" role="tablist"></div>
+      <input id="search" type="search" placeholder="Filter tasks…" aria-label="Filter tasks">
+      <label class="check"><input id="anySuccess" type="checkbox"> Only tasks with a success</label>
+    </div>
+    <ol id="tasks" class="tasks"></ol>
+  </aside>
+
+  <main class="main">
+    <section class="task-head">
+      <div class="crumbs"><span id="suiteLabel"></span> · task <span id="taskId"></span></div>
+      <h2 id="prompt"></h2>
+      <div class="trials" id="trials" role="tablist" aria-label="Trial"></div>
+    </section>
+
+    <section class="controls" aria-label="Playback">
+      <button id="play" class="btn primary" title="Play / pause (space)">▶ Play</button>
+      <button id="restart" class="btn" title="Restart (0)">⟲</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub">
+      <span id="clock" class="clock">step 0</span>
+      <select id="rate" aria-label="Speed">
+        <option value="0.5">0.5×</option><option value="1">1×</option>
+        <option value="2" selected>2×</option><option value="4">4×</option>
+      </select>
+      <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
+    </section>
+
+    <section id="grid" class="grid"></section>
+    <p class="hint">Keys: <kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>[</kbd><kbd>]</kbd> trial · <kbd>j</kbd><kbd>k</kbd> task.
+      Each video shows the exterior camera (left) and the wrist camera (right). Short episodes hold their final frame.</p>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
