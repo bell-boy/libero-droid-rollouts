@@ -18,6 +18,7 @@ Success is the native LIBERO task predicate. Task progress gives partial credit 
 
 - Pick a task on the left. The dots show successes per policy, one dot per trial.
 - Pick a trial. All policies play **in sync** from the same start: trial *n* uses the same LIBERO init state and sampling seed for every policy.
+- The **Stats** tab breaks success rate and task progress down by suite and by task; click a task row to jump to its videos.
 - Click a policy card at the top to hide or show it. Links are shareable: `#<suite>/<task_id>/<trial>`.
 - Keys: `space` play/pause, `←`/`→` step one frame (`shift` for 10 frames), `[`/`]` change trial, `j`/`k` change task.
 
