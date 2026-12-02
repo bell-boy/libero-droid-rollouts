@@ -14,10 +14,14 @@
     <p class="sub">Five DROID policies · 40 LIBERO tasks · 5 paired starts per task · Droid + Filament renderer.
       Trial <i>n</i> uses the same initial state and sampling seed for every policy.</p>
   </div>
+  <nav class="tabs" role="tablist" aria-label="View">
+    <a href="#" id="tabVideos" class="tab on" role="tab">Videos</a>
+    <a href="#stats" id="tabStats" class="tab" role="tab">Stats</a>
+  </nav>
   <div id="models" class="models" aria-label="Policies (click to show or hide)"></div>
 </header>
 
-<div class="layout">
+<div class="layout" id="videosView">
   <aside class="sidebar">
     <div class="filters">
       <div id="suites" class="seg" role="tablist"></div>
@@ -51,6 +55,21 @@
       Each video shows the exterior camera (left) and the wrist camera (right). Short episodes hold their final frame.</p>
   </main>
 </div>
+
+<section id="statsView" class="stats-view" hidden>
+  <div class="stats-head">
+    <div id="metric" class="seg metric" role="tablist" aria-label="Metric">
+      <button data-m="sr" class="on">Success rate</button>
+      <button data-m="tp">Task progress</button>
+    </div>
+    <p class="note">Success uses the native LIBERO task predicate. Task progress gives partial credit for milestones.
+      Suites have 50 rollouts per policy (10 tasks × 5 trials), and each task has 5. The best policy in each row is in bold.</p>
+  </div>
+  <h2>By suite</h2>
+  <div class="tbl-wrap"><table id="suiteTable" class="tbl"></table></div>
+  <h2>By task <span class="muted">click a row to watch its rollouts</span></h2>
+  <div class="tbl-wrap"><table id="taskTable" class="tbl tasks-tbl"></table></div>
+</section>
 
 <script src="app.js"></script>
 </body>

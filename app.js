@@ -2,7 +2,7 @@
 
 const FPS = 15;
 const $ = (id) => document.getElementById(id);
-const pct = (x) => `${(x * 100).toFixed(x === 0 || x === 1 ? 0 : 1)}%`;
+const pct = (x) => `${+(x * 100).toFixed(1)}%`;
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -16,6 +16,8 @@ const state = {
   task: null,      // task object
   trial: 0,
   hidden: new Set(store.get("hidden", [])),
+  view: null,      // "videos" | "stats"
+  metric: store.get("metric", "sr"),
 };
 
 // ---------- playback clock ----------
@@ -99,7 +101,8 @@ function renderModels() {
       state.hidden.has(m.id) ? state.hidden.delete(m.id) : state.hidden.add(m.id);
       if (state.hidden.size === MODELS.length) state.hidden.delete(m.id);
       store.set("hidden", [...state.hidden]);
-      renderModels(); renderTasks(); renderTask();
+      renderModels(); renderTasks();
+      if (state.view === "stats") renderStats(); else renderTask();
     };
     el.appendChild(b);
   }
@@ -167,7 +170,9 @@ function renderTasks() {
 function selectTask(task, trial) {
   state.task = task;
   state.trial = trial;
-  history.replaceState(null, "", `#${task.suite}/${task.task_id}/${trial}`);
+  const hash = `#${task.suite}/${task.task_id}/${trial}`;
+  history.replaceState(null, "", hash);
+  $("tabVideos").setAttribute("href", hash);
   renderTasks();
   renderTask();
 }
@@ -245,7 +250,7 @@ function bindControls() {
   $("anySuccess").onchange = (e) => { state.anySuccess = e.target.checked; renderTasks(); };
 
   document.addEventListener("keydown", (e) => {
-    if (e.target.matches("input[type=search], select") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (state.view !== "videos" || e.target.matches("input[type=search], select") || e.metaKey || e.ctrlKey || e.altKey) return;
     const list = visibleTasks();
     const idx = list.indexOf(state.task);
     const nTrials = Math.max(...MODELS.map((m) => (state.task.runs[m.id] || []).length));
@@ -262,6 +267,66 @@ function bindControls() {
   });
 }
 
+// ---------- stats view ----------
+function agg(runs) {
+  const n = runs.length;
+  return n ? { n, s: runs.filter((r) => r.success).length, sr: runs.filter((r) => r.success).length / n, tp: runs.reduce((a, r) => a + r.tp, 0) / n } : null;
+}
+
+function statCells(rowRuns) {
+  const vis = MODELS.filter((m) => !state.hidden.has(m.id));
+  const vals = vis.map((m) => agg(rowRuns(m.id)));
+  const best = Math.max(...vals.map((v) => (v ? v[state.metric] : -1)));
+  return vis.map((m, i) => {
+    const v = vals[i];
+    if (!v) return `<td class="v">–</td>`;
+    const x = v[state.metric];
+    const extra = state.metric === "sr" ? `<small>${v.s}/${v.n}</small>` : "";
+    const bg = x > 0 ? `background:color-mix(in srgb, ${m.color} ${Math.round(8 + x * 52)}%, transparent)` : "";
+    return `<td class="v${x === best && x > 0 ? " best" : ""}" style="${bg}">${pct(x)}${extra}</td>`;
+  }).join("");
+}
+
+function headRow(first) {
+  return `<thead><tr><th>${first}</th>${MODELS.filter((m) => !state.hidden.has(m.id))
+    .map((m) => `<th><span class="sw" style="background:${m.color}"></span>${m.label}</th>`).join("")}</tr></thead>`;
+}
+
+function renderStats() {
+  for (const b of $("metric").children) b.classList.toggle("on", b.dataset.m === state.metric);
+  const runsWhere = (pred) => (mid) => DATA.tasks.filter(pred).flatMap((t) => t.runs[mid] || []);
+  const cols = MODELS.filter((m) => !state.hidden.has(m.id)).length + 1;
+
+  $("suiteTable").innerHTML = headRow("Suite") + "<tbody>" +
+    `<tr class="overall"><td>Overall</td>${statCells(runsWhere(() => true))}</tr>` +
+    DATA.suites.map((s) => `<tr><td>${s.label}</td>${statCells(runsWhere((t) => t.suite === s.id))}</tr>`).join("") +
+    "</tbody>";
+
+  $("taskTable").innerHTML = headRow("Task") + "<tbody>" + DATA.suites.map((s) =>
+    `<tr class="grp"><td colspan="${cols}">${s.label}</td></tr>` +
+    DATA.tasks.filter((t) => t.suite === s.id).map((t) =>
+      `<tr class="row" data-suite="${t.suite}" data-task="${t.task_id}"><td><small>${t.task_id}</small>${t.prompt}</td>${statCells((mid) => t.runs[mid] || [])}</tr>`
+    ).join("")).join("") + "</tbody>";
+}
+
+function setView(view) {
+  state.view = view;
+  $("videosView").hidden = view !== "videos";
+  $("statsView").hidden = view !== "stats";
+  $("tabVideos").classList.toggle("on", view === "videos");
+  $("tabStats").classList.toggle("on", view === "stats");
+  if (view === "stats") { setPlaying(false); renderStats(); }
+}
+
+function route() {
+  if (location.hash === "#stats") return setView("stats");
+  const [t, trial] = fromHash();
+  if (state.view !== "videos" || t !== state.task || trial !== state.trial) {
+    setView("videos");
+    selectTask(t, trial);
+  }
+}
+
 function fromHash() {
   const [suite, tid, trial] = location.hash.slice(1).split("/");
   const t = DATA.tasks.find((x) => x.suite === suite && String(x.task_id) === tid);
@@ -276,9 +341,16 @@ fetch("data.json")
     bindControls();
     renderModels();
     renderSuites();
-    const [t, trial] = fromHash();
-    selectTask(t, trial);
-    window.addEventListener("hashchange", () => { const [t2, tr2] = fromHash(); if (t2 !== state.task || tr2 !== state.trial) selectTask(t2, tr2); });
+    $("metric").onclick = (e) => {
+      if (!e.target.dataset.m) return;
+      state.metric = e.target.dataset.m; store.set("metric", state.metric); renderStats();
+    };
+    $("taskTable").onclick = (e) => {
+      const row = e.target.closest("tr.row");
+      if (row) location.hash = `${row.dataset.suite}/${row.dataset.task}/0`;
+    };
+    route();
+    window.addEventListener("hashchange", route);
     requestAnimationFrame((now) => { clock.last = now; tick(now); });
   })
   .catch((err) => {
