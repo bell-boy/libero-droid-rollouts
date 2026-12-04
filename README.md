@@ -1,6 +1,6 @@
 # LIBERO-Droid Rollouts
 
-A static viewer for rollout videos from five DROID policies on **LIBERO-Droid**: the 40 LIBERO tasks (Spatial, Object, Goal, Long), rendered with the Droid scene and Filament renderer, with 5 starts per task and 200 rollouts per policy.
+A static viewer for DROID policy rollouts on **LIBERO-Droid**. It covers the 40 LIBERO tasks (Spatial, Object, Goal, Long), rendered with the DROID scene and Filament renderer, with five starts per task and 200 rollouts per policy.
 
 **Live:** https://bell-boy.github.io/libero-droid-rollouts/
 
@@ -8,6 +8,7 @@ A static viewer for rollout videos from five DROID policies on **LIBERO-Droid**:
 |---|---|---|
 | π0.5 DROID (joint position) | 29.0% | 41.0% |
 | MolmoBot-DROID | 10.5% | 26.3% |
+| FLUX 3 Action DROID (step-distilled FP8r) | 10.0% | 22.8% |
 | π0-FAST-DROID | 1.5% | 9.1% |
 | PaliGemma Diffusion DROID | 1.5% | 8.2% |
 | PaliGemma FAST+ DROID | 0.0% | 5.5% |
@@ -47,5 +48,15 @@ python3 scripts/build.py \
 ```
 
 Videos are remuxed with `+faststart` and not re-encoded. Three PaliGemma FAST+ videos were truncated during the run (Spatial 3/trial 2, Spatial 6/trial 2, Object 8/trial 3, all failures). Their metadata still counts toward the metrics, and the viewer shows those videos as unavailable.
+
+### Add FLUX 3 Action DROID
+
+After downloading the completed DROID Filament run from Modal, add its 200 episodes to the existing viewer data and remux its videos:
+
+```sh
+python3 scripts/build.py flux3_action=../LIBERO-Droid/outputs/droid_filament_flux3_action
+```
+
+The source uses the step-distilled FP8r checkpoint, with a black image for its right exterior input because LIBERO-Droid renders one exterior camera.
 
 To preview locally: `python3 -m http.server` and open http://localhost:8000.

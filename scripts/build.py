@@ -24,6 +24,8 @@ MODELS = {
     "paligemma_diffusion": dict(label="PaliGemma Diffusion", detail="DROID", color="#ad5a22"),
     "paligemma_fast": dict(label="PaliGemma FAST+", detail="DROID", color="#744f9e"),
 }
+FLUX_ID = "flux3_action"
+FLUX_MODEL = dict(label="FLUX 3 Action DROID", detail="SD FP8r · right exterior masked", color="#46692c")
 SUITES = [
     ("libero_spatial", "Spatial"),
     ("libero_object", "Object"),
@@ -50,18 +52,41 @@ def remux(src, dst):
 
 def main(args):
     sources = dict(a.split("=", 1) for a in args)
-    missing = set(MODELS) - set(sources)
+    specs = {**MODELS, FLUX_ID: FLUX_MODEL}
+    unknown = set(sources) - set(specs)
+    if unknown:
+        sys.exit(f"unknown sources: {', '.join(sorted(unknown))}")
+    add_flux = set(sources) == {FLUX_ID}
+    missing = set(MODELS) - set(sources) if not add_flux else set()
     if missing:
         sys.exit(f"missing sources for: {', '.join(sorted(missing))}")
 
+    data_path = ROOT / "data.json"
     tasks = {}
+    models = [dict(id=model, **specs[model]) for model in specs if model in sources]
+    if add_flux:
+        existing = json.loads(data_path.read_text())
+        tasks = {(task["suite"], task["task_id"]): task for task in existing["tasks"]}
+        for task in tasks.values():
+            task["runs"].pop(FLUX_ID, None)
+        models = [model for model in existing["models"] if model["id"] != FLUX_ID] + models
+
     jobs = []
+    flux_episodes = set()
     for model, src in sources.items():
         for ep_path in sorted(Path(src).glob("*/*/*/episode.json")):
             ep = json.loads(ep_path.read_text())
             suite, task_id, trial = ep["suite"], int(ep["task_id"]), int(ep["trial"])
             video = ep_path.with_name("trajectory.mp4")
             rel = f"videos/{model}/{suite}/{task_id}-{trial}.mp4"
+            if model == FLUX_ID:
+                key = suite, task_id, trial
+                if (key in flux_episodes or ep.get("variant") != "droid_filament_flux3_action"
+                        or ep.get("renderer") != "filament" or ep.get("checkpoint_subfolder") != "variants/sd-fp8r"):
+                    sys.exit(f"invalid FLUX benchmark episode: {ep_path}")
+                if (suite, task_id) in tasks and tasks[suite, task_id]["prompt"] != ep["task"]:
+                    sys.exit(f"FLUX task prompt differs from the companion benchmark: {ep_path}")
+                flux_episodes.add(key)
             if video.exists() and playable(video):
                 jobs.append((video, ROOT / rel))
             else:
@@ -78,6 +103,12 @@ def main(args):
                 video=rel,
             ))
 
+    if FLUX_ID in sources:
+        expected = {(suite, task, trial) for suite, _ in SUITES for task in range(10) for trial in range(5)}
+        if flux_episodes != expected:
+            sys.exit(f"FLUX requires 200 matching episodes ({len(expected - flux_episodes)} missing, "
+                     f"{len(flux_episodes - expected)} unexpected)")
+
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda j: remux(*j), jobs))
 
@@ -88,12 +119,12 @@ def main(args):
             runs.sort(key=lambda r: r["trial"])
 
     data = dict(
-        models=[dict(id=k, **v) for k, v in MODELS.items()],
+        models=models,
         suites=[dict(id=s, label=l) for s, l in SUITES],
         tasks=ordered,
     )
-    (ROOT / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    counts = {m: sum(len(t["runs"].get(m, [])) for t in ordered) for m in MODELS}
+    data_path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    counts = {m["id"]: sum(len(t["runs"].get(m["id"], [])) for t in ordered) for m in models}
     print(f"{len(ordered)} tasks, {len(jobs)} videos", counts)
 
 
